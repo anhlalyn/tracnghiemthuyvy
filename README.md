@@ -1,12 +1,9 @@
-﻿# Trắc nghiệm Kinh tế Tài nguyên Môi trường
+# Trắc nghiệm Tư tưởng Hồ Chí Minh
 
-Trang trắc nghiệm tĩnh bằng HTML, CSS và JavaScript, biên soạn theo tài liệu ôn tập Word.
+Trang web ôn tập 250 câu trắc nghiệm, chia theo 6 chương. Mở `index.html` hoặc truy cập GitHub Pages của repository.
 
-- 10 phần kiến thức, mỗi phần 30 câu trắc nghiệm.
-- Có chế độ làm đủ 30 câu hoặc luyện nhanh 10/15 câu.
-- Chấm điểm, hiện đáp án và giải thích; có thể làm lại không giới hạn.
-- Mở `index.html` trực tiếp hoặc bật GitHub Pages cho nhánh `main`.
+## Chạy trên máy
 
-## Ôn tập Tư tưởng Hồ Chí Minh
+Tải repository về, sau đó mở `index.html` bằng trình duyệt. Các tệp `style.css`, `app.js`, và `questions.js` cần để cạnh `index.html`.
 
-Bộ trắc nghiệm 250 câu, chia theo 6 chương, được đăng tại [tthcm/](tthcm/). Mở `tthcm/index.html` để làm bài.
+Lưu ý: tài liệu gốc chỉ có câu hỏi và đáp án. Các phương án nhiễu được tự tạo từ đáp án trong cùng chương.
