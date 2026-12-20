@@ -10,12 +10,16 @@ let questionIndex = 0;
 let selectedOption = null;
 let checked = false;
 let answers = {};
+let testMode = false;
+let testQuestions = [];
+let lastTestQuestionIds = [];
 
 chapters = window.QUIZ_DATA || [];
 if (chapters.length) {
   renderChapterList();
   document.querySelector('#chapter-total').textContent = String(chapters.length).padStart(2, '0');
   document.querySelector('#footer-count').textContent = `${chapters.reduce((sum, c) => sum + c.questions.length, 0)} CÂU HỎI`;
+  renderHome();
 } else {
   overview.innerHTML = '<div class="empty-state"><strong>Chưa tải được bộ câu hỏi</strong>Hãy kiểm tra tệp questions.js có trong cùng thư mục với trang web.</div>';
 }
@@ -31,13 +35,65 @@ function renderChapterList() {
 }
 
 function selectChapter(index) {
+  testMode = false;
   activeChapter = index;
   questionIndex = 0;
   answers = {};
   title.textContent = `Chương ${index + 1}`;
+  document.querySelector('.source-note').hidden = false;
   renderChapterList();
   renderOverview();
   renderQuestion();
+}
+
+function renderHome() {
+  title.textContent = 'Chọn chương để bắt đầu';
+  document.querySelector('.source-note').hidden = true;
+  overview.innerHTML = `
+    <div class="hero-card"><span class="hero-kicker">TEST TỔNG HỢP · 6 CHƯƠNG</span><h3>Thử sức với 40 câu ngẫu nhiên</h3><p>Mỗi lượt lấy câu hỏi mới từ toàn bộ các chương.</p></div>
+    <div class="stat-card"><div><div class="stat-caption">SỐ CÂU MỖI LƯỢT</div><div class="stat-number">40<span class="stat-unit"> câu</span></div></div><div class="stat-symbol">✦</div></div>`;
+  quiz.hidden = true;
+}
+
+function startTest() {
+  const pool = chapters.flatMap((chapter, chapterIndex) => chapter.questions.map(question => ({ chapterIndex, question })));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  testQuestions = pool.slice(0, 40);
+  const selectedIds = testQuestions.map(item => item.question.id).sort((a, b) => a - b);
+  if (selectedIds.join(',') === lastTestQuestionIds.join(',')) {
+    const replacement = pool.find(item => !selectedIds.includes(item.question.id));
+    if (replacement) testQuestions[39] = replacement;
+  }
+  lastTestQuestionIds = testQuestions.map(item => item.question.id).sort((a, b) => a - b);
+  testMode = true;
+  activeChapter = -1;
+  questionIndex = 0;
+  answers = {};
+  title.textContent = 'Bài test tổng hợp';
+  document.querySelector('.source-note').hidden = false;
+  renderChapterList();
+  renderTestOverview();
+  quiz.hidden = false;
+  renderQuestion();
+}
+
+function currentItem() {
+  return testMode
+    ? testQuestions[questionIndex]
+    : { chapterIndex: activeChapter, question: chapters[activeChapter].questions[questionIndex] };
+}
+
+function currentAnswerKey(item) {
+  return `${testMode ? 'test' : 'chapter'}-${item.chapterIndex}-${item.question.id}`;
+}
+
+function renderTestOverview() {
+  overview.innerHTML = `
+    <div class="hero-card"><span class="hero-kicker">BÀI TEST TỔNG HỢP · 6 CHƯƠNG</span><h3>40 câu hỏi ngẫu nhiên</h3><p>Trả lời hết câu hỏi để xem điểm số của bạn.</p></div>
+    <div class="stat-card"><div><div class="stat-caption">TIẾN ĐỘ BÀI TEST</div><div class="stat-number">${questionIndex + 1}<span class="stat-unit"> / 40 câu</span></div></div><div class="stat-symbol">✎</div></div>`;
 }
 
 function renderOverview() {
@@ -68,15 +124,17 @@ function makeOptions(question, chapter) {
 }
 
 function renderQuestion() {
-  const chapter = chapters[activeChapter];
-  const question = chapter.questions[questionIndex];
-  const key = `${activeChapter}-${question.id}`;
+  const item = currentItem();
+  const { chapterIndex, question } = item;
+  const chapter = chapters[chapterIndex];
+  const total = testMode ? testQuestions.length : chapter.questions.length;
+  const key = currentAnswerKey(item);
   const saved = answers[key];
   selectedOption = saved?.selected ?? null;
   checked = Boolean(saved?.checked);
-  document.querySelector('#question-number').textContent = `CÂU ${question.id}`;
-  document.querySelector('#progress-label').textContent = `${questionIndex + 1} / ${chapter.questions.length}`;
-  document.querySelector('#progress-fill').style.width = `${((questionIndex + 1) / chapter.questions.length) * 100}%`;
+  document.querySelector('#question-number').textContent = testMode ? `CÂU ${questionIndex + 1} · CHƯƠNG ${chapterIndex + 1}` : `CÂU ${question.id}`;
+  document.querySelector('#progress-label').textContent = `${questionIndex + 1} / ${total}`;
+  document.querySelector('#progress-fill').style.width = `${((questionIndex + 1) / total) * 100}%`;
   document.querySelector('#question-text').textContent = question.question;
   const options = makeOptions(question, chapter);
   document.querySelector('#options').innerHTML = options.map((option, i) => {
@@ -90,16 +148,19 @@ function renderQuestion() {
   document.querySelector('#back-btn').disabled = questionIndex === 0;
   document.querySelector('#back-btn').textContent = '← Câu trước';
   const next = document.querySelector('#next-btn');
-  next.innerHTML = questionIndex === chapter.questions.length - 1 ? 'Hoàn thành chương <span>✓</span>' : 'Câu tiếp theo <span>→</span>';
+  next.innerHTML = questionIndex === total - 1
+    ? (testMode ? 'Nộp bài test <span>✓</span>' : 'Hoàn thành chương <span>✓</span>')
+    : 'Câu tiếp theo <span>→</span>';
   next.disabled = !checked;
+  if (testMode) renderTestOverview();
 }
 
 function chooseOption(index) {
   if (checked) return;
   selectedOption = index;
   checked = true;
-  const question = chapters[activeChapter].questions[questionIndex];
-  answers[`${activeChapter}-${question.id}`] = { selected: index, checked: true, isCorrect: makeOptions(question, chapters[activeChapter])[index].correct };
+  const item = currentItem();
+  answers[currentAnswerKey(item)] = { selected: index, checked: true, isCorrect: makeOptions(item.question, chapters[item.chapterIndex])[index].correct };
   renderQuestion();
 }
 
@@ -107,16 +168,22 @@ document.querySelector('#back-btn').addEventListener('click', () => {
   if (questionIndex > 0) { questionIndex--; renderQuestion(); }
 });
 document.querySelector('#next-btn').addEventListener('click', () => {
-  if (questionIndex < chapters[activeChapter].questions.length - 1) { questionIndex++; renderQuestion(); }
+  const total = testMode ? testQuestions.length : chapters[activeChapter].questions.length;
+  if (questionIndex < total - 1) { questionIndex++; renderQuestion(); }
   else showSummary();
 });
+document.querySelector('#test-launch-btn').addEventListener('click', startTest);
 
 function showSummary() {
-  const chapter = chapters[activeChapter];
-  const answered = chapter.questions.filter(q => answers[`${activeChapter}-${q.id}`]?.checked).length;
-  const score = chapter.questions.reduce((sum, q) => sum + (answers[`${activeChapter}-${q.id}`]?.isCorrect ? 1 : 0), 0);
-  overview.innerHTML = `<div class="hero-card"><span class="hero-kicker">${escapeHtml(chapter.title.split('.')[0])} · KẾT QUẢ</span><h3>Đã hoàn thành chương!</h3><p>Bạn đã trả lời ${answered} / ${chapter.questions.length} câu.</p></div><div class="stat-card"><div><div class="stat-caption">SỐ CÂU ĐÚNG</div><div class="stat-number">${score}<span class="stat-unit"> / ${chapter.questions.length}</span></div></div><div class="stat-symbol">✓</div></div><button id="retry-btn" class="button button-primary">Làm lại chương <span>↻</span></button>`;
-  document.querySelector('#retry-btn').addEventListener('click', () => selectChapter(activeChapter));
+  const total = testMode ? testQuestions.length : chapters[activeChapter].questions.length;
+  const items = testMode ? testQuestions : chapters[activeChapter].questions.map(question => ({ chapterIndex: activeChapter, question }));
+  const answered = items.filter(item => answers[currentAnswerKey(item)]?.checked).length;
+  const score = items.reduce((sum, item) => sum + (answers[currentAnswerKey(item)]?.isCorrect ? 1 : 0), 0);
+  const heading = testMode ? 'Đã hoàn thành bài test!' : 'Đã hoàn thành chương!';
+  const kicker = testMode ? 'TEST TỔNG HỢP · KẾT QUẢ' : `${escapeHtml(chapters[activeChapter].title.split('.')[0])} · KẾT QUẢ`;
+  const retryLabel = testMode ? 'Làm test 40 câu mới' : 'Làm lại chương';
+  overview.innerHTML = `<div class="hero-card"><span class="hero-kicker">${kicker}</span><h3>${heading}</h3><p>Bạn đã trả lời ${answered} / ${total} câu.</p></div><div class="stat-card"><div><div class="stat-caption">SỐ CÂU ĐÚNG</div><div class="stat-number">${score}<span class="stat-unit"> / ${total}</span></div></div><div class="stat-symbol">✓</div></div><button id="retry-btn" class="button button-primary">${retryLabel} <span>↻</span></button>`;
+  document.querySelector('#retry-btn').addEventListener('click', testMode ? startTest : () => selectChapter(activeChapter));
   quiz.hidden = true;
 }
 
